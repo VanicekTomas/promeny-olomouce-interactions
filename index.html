@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Proměny Olomouce v čase – Interaction logs</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <style>
+    :root{
+      --bg:#ffffff;
+      --panel:#ffffff;
+      --panel2:#f6f7fb;
+      --text:#111827;
+      --muted:#4b5563;
+      --border:#e5e7eb;
+      --accent:#2563eb;
+      --shadow: 0 10px 30px rgba(0,0,0,.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header{
+      padding: 18px 18px 12px 18px;
+      border-bottom:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(248,249,252,1) 100%);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    h1{
+      font-size: 18px;
+      margin: 0 0 6px 0;
+      font-weight: 650;
+      letter-spacing: .2px;
+    }
+    .subtitle{
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+      max-width: 1100px;
+    }
+    .pill{
+      display:inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(37,99,235,.08);
+      border: 1px solid rgba(37,99,235,.18);
+      color: var(--text);
+      font-size: 11px;
+      letter-spacing: .2px;
+    }
+    .controls{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px 14px;
+      margin-top: 12px;
+      align-items: end;
+    }
+    .control{
+      background: #fff;
+      border:1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      min-width: 220px;
+      box-shadow: var(--shadow);
+    }
+    .control label{
+      display:block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: .2px;
+    }
+    input[type="text"], input[type="range"], select{
+      width:100%;
+    }
+    input[type="text"], select{
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      outline:none;
+    }
+    input[type="text"]::placeholder{color:#9aa3b2}
+    .row{
+      display:flex;
+      gap: 14px;
+      padding: 14px 18px 18px 18px;
+      align-items: flex-start;
+    }
+    .leftCol{
+      flex: 1 1 auto;
+      min-width: 720px;
+    }
+    .rightCol{
+      width: 360px;
+      flex: 0 0 360px;
+      position: sticky;
+      top: 120px;
+      align-self: flex-start;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .panel{
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .panelHeader{
+      display:flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom:1px solid var(--border);
+      gap: 10px;
+      background: #fff;
+    }
+    .panelTitle{
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+      letter-spacing: .2px;
+    }
+    .panelActions{
+      display:flex;
+      gap: 8px;
+      align-items: center;
+    }
+    button{
+      background: var(--panel2);
+      color: var(--text);
+      border:1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover{border-color:#cbd5e1}
+    .scroller{
+      overflow: auto;
+      max-height: 70vh;
+      background: #fff;
+    }
+    svg{display:block}
+    .axis text{fill: var(--muted); font-size: 10px}
+    .axis path, .axis line{stroke: #cbd5e1}
+    .participantLabel{
+      fill: var(--muted);
+      font-size: 11px;
+      dominant-baseline: middle;
+    }
+    .rect{
+      stroke: rgba(0,0,0,.22);
+      stroke-width: .6px;
+      shape-rendering: crispEdges;
+    }
+    .rect.hidden{ display:none; }
+
+    .typeTick{
+      stroke: rgba(17,24,39,.55);
+      stroke-width: 1.25px;
+      shape-rendering: crispEdges;
+    }
+    .typeTickLabel{
+      fill: rgba(17,24,39,.72);
+      font-size: 9px;
+      dominant-baseline: hanging;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .legend{
+      background: #fff;
+      border:1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .legendHeader{
+      padding: 10px 12px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+      cursor: pointer;
+    }
+    .legendHeader .title{
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .legendBody{
+      padding: 10px 10px 10px 10px;
+      overflow: auto;
+      max-height: calc(100vh - 220px);
+    }
+    .legendItem{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      cursor:pointer;
+      border: 1px solid transparent;
+    }
+    .legendItem:hover{
+      border-color: #cbd5e1;
+      background: rgba(246,247,251,.9);
+    }
+    .swatch{
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,.2);
+      flex: 0 0 auto;
+    }
+    .legendName{
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.15;
+      word-break: break-word;
+    }
+    .legendItem.inactive .legendName{color: #6b7280}
+    .legendItem.inactive .swatch{opacity:.28}
+    .small{
+      font-size: 11px;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-top:1px solid var(--border);
+      line-height: 1.35;
+      background: #fff;
+    }
+    .tooltip{
+      position: fixed;
+      pointer-events: none;
+      z-index: 50;
+      background: rgba(255,255,255,.98);
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 12px;
+      max-width: 380px;
+      box-shadow: 0 18px 60px rgba(0,0,0,.12);
+      display:none;
+      line-height: 1.35;
+    }
+    .k{ color: var(--muted); font-size: 11px; margin-right: 6px; }
+    .kv{
+      display:flex;
+      gap: 8px;
+      margin: 2px 0;
+      align-items: baseline;
+      flex-wrap:wrap;
+    }
+    .note{
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .legendCollapsed .legendBody,
+    .legendCollapsed .small{ display:none; }
+
+    @media (max-width: 1400px){
+      .rightCol{position: static; width: 100%;}
+      .row{flex-direction: column;}
+      .leftCol{min-width: auto;}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Proměny Olomouce v čase – interaction log visualisation</h1>
+  <div class="subtitle">
+    Gantt-like timeline of URL-driven state changes in the left (Left) and right (Right) map panel. Each rectangle represents one logged state (width = <span class="pill">Duration</span>).
+    Hover for details. <span class="pill">Type</span> changes are shown as thin vertical ticks at the transition time.
+  </div>
+
+  <div class="controls">
+    <div class="control">
+      <label for="taskView">Task view</label>
+      <select id="taskView">
+        <option value="Task1" selected>Task1</option>
+        <option value="Task2">Task2</option>
+        <option value="Task3">Task3</option>
+        <option value="Task4">Task4</option>
+        <option value="ALL">All tasks (stacked)</option>
+      </select>
+      <div class="note">Default shows a single task at full width. Use “All tasks” for comparison.</div>
+    </div>
+
+    <div class="control">
+      <label for="participantFilter">Participant filter (e.g., P01; multiple values separated by commas)</label>
+      <input id="participantFilter" type="text" placeholder="P01, P12, P33" />
+    </div>
+
+    <div class="control">
+      <label for="sortMode">Participant ordering</label>
+      <select id="sortMode">
+        <option value="id" selected>By ID (P01…)</option>
+        <option value="time_desc">By total time (descending)</option>
+        <option value="time_asc">By total time (ascending)</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <label for="timeZoom">Time scale (px / second)</label>
+      <input id="timeZoom" type="range" min="10" max="160" value="55" />
+      <div class="note">Increase for fine-grained inspection, then scroll horizontally within the chart.</div>
+    </div>
+
+    <div class="control" style="min-width:260px">
+      <label>Layers</label>
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+        <label style="display:flex; gap:8px; align-items:center; font-size:12px; color:var(--text); margin:0">
+          <input id="toggleTypeTicks" type="checkbox" checked />
+          Type transition ticks
+        </label>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="row">
+  <div class="leftCol">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="rightCol">
+    <div class="legend" id="legend">
+      <div class="legendHeader" id="legendHeader" role="button" aria-expanded="true" tabindex="0">
+        <div class="title">Legend (click to collapse)</div>
+        <div style="display:flex; gap:8px; align-items:center">
+          <button id="resetLegend" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="legendBody" id="legendBody"></div>
+      <div class="small" id="legendHint">
+        Colour scheme: <b>orthoimagery</b> vs <b>historical maps</b>, with a distinct highlight for <b>ortofoto-2024</b>.
+        Click an item to hide/show rectangles for that map across all tasks (Left and Right).
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(async function(){
+  const data = await d3.json("./data.json");
+  const meta = data.meta;
+  const records = data.records;
+
+  const numFromPid = (pid) => {
+    const m = String(pid).match(/(\d+)/);
+    return m ? +m[1] : 9999;
+  };
+
+  const formatMs = (ms) => {
+    const s = ms/1000;
+    if (s < 60) return `${s.toFixed(1)} s`;
+    const m = Math.floor(s/60);
+    const sec = s - m*60;
+    return `${m} min ${sec.toFixed(0)} s`;
+  };
+
+  // --- Colour rules (requested) ---
+  const ORTHO_HIGHLIGHT = "#2563eb";
+  const ORTHO_GENERIC = "#93c5fd";
+  const HISTORICAL_GENERIC = "#f59e0b";
+
+  function mapToCategoryColour(name){
+    const n = String(name || "").toLowerCase();
+    if (n.includes("ortofoto-2024")) return ORTHO_HIGHLIGHT;
+    if (n.includes("ortofoto")) return ORTHO_GENERIC;
+    return HISTORICAL_GENERIC;
+  }
+
+  // Tooltip
+  const tooltip = d3.select("#tooltip");
+  function showTip(evt, d){
+    const lines = [
+      `<div class="kv"><span class="k">Participant</span><span>${d.participant}</span></div>`,
+      `<div class="kv"><span class="k">Task</span><span>${d.task}</span></div>`,
+      `<div class="kv"><span class="k">Interval</span><span>${formatMs(d.start_ms)} → ${formatMs(d.end_ms)} (${formatMs(d.duration_ms)})</span></div>`,
+      `<div class="kv"><span class="k">Type</span><span>${d.type}</span></div>`,
+      `<div class="kv"><span class="k">Left</span><span>${d.left}</span></div>`,
+      `<div class="kv"><span class="k">Right</span><span>${d.right ?? "—"}</span></div>`,
+      `<div class="kv"><span class="k">Zoom</span><span>${d.zoom ?? "—"}</span></div>`,
+      `<div class="kv"><span class="k">Lat/Lon</span><span>${(d.lat ?? "—")} / ${(d.lon ?? "—")}</span></div>`,
+    ];
+    tooltip.html(lines.join("")).style("display","block");
+    moveTip(evt);
+  }
+  function moveTip(evt){
+    const pad = 14;
+    const {clientX:x, clientY:y} = evt;
+    const w = tooltip.node().offsetWidth;
+    const h = tooltip.node().offsetHeight;
+    const X = Math.min(window.innerWidth - w - pad, x + pad);
+    const Y = Math.min(window.innerHeight - h - pad, y + pad);
+    tooltip.style("left", X+"px").style("top", Y+"px");
+  }
+  function hideTip(){ tooltip.style("display","none"); }
+
+  // Legend (collapsible)
+  const legend = d3.select("#legend");
+  const legendHeader = d3.select("#legendHeader");
+  const legendBody = d3.select("#legendBody");
+
+  function toggleLegend(){
+    const collapsed = legend.classed("legendCollapsed");
+    legend.classed("legendCollapsed", !collapsed);
+    legendHeader.select(".title").text(!collapsed ? "Legend (click to expand)" : "Legend (click to collapse)");
+    legendHeader.attr("aria-expanded", collapsed ? "true" : "false");
+  }
+  legendHeader.on("click", (evt) => {
+    if (evt.target && evt.target.id === "resetLegend") return;
+    toggleLegend();
+  });
+  legendHeader.on("keydown", (evt) => {
+    if (evt.key === "Enter" || evt.key === " "){
+      evt.preventDefault();
+      toggleLegend();
+    }
+  });
+
+  const mapDomain = meta.maps;
+  const activeMaps = new Set(mapDomain);
+
+  const legendItems = legendBody.selectAll(".legendItem")
+    .data(mapDomain)
+    .join("div")
+      .attr("class","legendItem")
+      .on("click", function(evt, name){
+        if (activeMaps.has(name)) activeMaps.delete(name);
+        else activeMaps.add(name);
+        d3.select(this).classed("inactive", !activeMaps.has(name));
+        updateVisibilityAll();
+      });
+
+  legendItems.append("div")
+    .attr("class","swatch")
+    .style("background", d => mapToCategoryColour(d));
+
+  legendItems.append("div")
+    .attr("class","legendName")
+    .text(d => d);
+
+  d3.select("#resetLegend").on("click", (evt) => {
+    evt.stopPropagation();
+    activeMaps.clear();
+    mapDomain.forEach(m => activeMaps.add(m));
+    legendBody.selectAll(".legendItem").classed("inactive", false);
+    updateVisibilityAll();
+  });
+
+  // Controls
+  const taskViewEl = document.getElementById("taskView");
+  const participantFilterEl = document.getElementById("participantFilter");
+  const sortModeEl = document.getElementById("sortMode");
+  const timeZoomEl = document.getElementById("timeZoom");
+  const toggleTypeTicksEl = document.getElementById("toggleTypeTicks");
+
+  const state = {
+    taskView: taskViewEl.value,
+    participantFilter: new Set(),
+    sortMode: "id",
+    pxPerSecond: +timeZoomEl.value,
+    showTypeTicks: toggleTypeTicksEl.checked,
+  };
+
+  function parseParticipantFilter(){
+    const raw = participantFilterEl.value.trim();
+    if (!raw){ state.participantFilter = new Set(); return; }
+    const parts = raw.split(",").map(s => s.trim()).filter(Boolean);
+    state.participantFilter = new Set(parts.map(p => p.toUpperCase()));
+  }
+
+  participantFilterEl.addEventListener("input", () => { parseParticipantFilter(); renderAll(); });
+  sortModeEl.addEventListener("change", () => { state.sortMode = sortModeEl.value; renderAll(); });
+  timeZoomEl.addEventListener("input", () => { state.pxPerSecond = +timeZoomEl.value; renderAll(); });
+  taskViewEl.addEventListener("change", () => { state.taskView = taskViewEl.value; renderAll(); });
+  toggleTypeTicksEl.addEventListener("change", () => { state.showTypeTicks = toggleTypeTicksEl.checked; renderAll(); });
+
+  parseParticipantFilter();
+
+  // Data indexing
+  const tasks = meta.tasks;
+
+  const byTask = new Map(tasks.map(t => [t, new Map()]));
+  for (const r of records){
+    if (!byTask.has(r.task)) continue;
+    const mp = byTask.get(r.task);
+    if (!mp.has(r.participant)) mp.set(r.participant, []);
+    mp.get(r.participant).push(r);
+  }
+
+  const totalByTaskParticipant = new Map();
+  for (const t of tasks){
+    const mp = byTask.get(t);
+    for (const [p, arr] of mp.entries()){
+      const last = d3.max(arr, d => d.end_ms);
+      totalByTaskParticipant.set(`${t}__${p}`, last ?? 0);
+    }
+  }
+
+  const grid = d3.select("#grid");
+
+  function getParticipantsForTask(task){
+    let ps = Array.from(byTask.get(task).keys());
+    if (state.participantFilter.size){
+      ps = ps.filter(p => state.participantFilter.has(p.toUpperCase()));
+    }
+    if (state.sortMode === "id"){
+      ps.sort((a,b)=> {
+        const na = numFromPid(a), nb = numFromPid(b);
+        return na-nb;
+      });
+    } else {
+      ps.sort((a,b)=>{
+        const ta = totalByTaskParticipant.get(`${task}__${a}`) ?? 0;
+        const tb = totalByTaskParticipant.get(`${task}__${b}`) ?? 0;
+        return state.sortMode === "time_desc" ? (tb-ta) : (ta-tb);
+      });
+    }
+    return ps;
+  }
+
+  function panelId(task){ return `panel_${task}`; }
+
+  function exportSvg(task){
+    const svg = document.querySelector(`#${panelId(task)} svg`);
+    if (!svg) return;
+    const serializer = new XMLSerializer();
+    const source = serializer.serializeToString(svg);
+    const blob = new Blob([source], {type:"image/svg+xml;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `promeny_interactions_${task}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function createPanel(task){
+    const panel = grid.append("div").attr("class","panel").attr("id", panelId(task));
+    const header = panel.append("div").attr("class","panelHeader");
+    header.append("div").attr("class","panelTitle").text(task);
+    const actions = header.append("div").attr("class","panelActions");
+    actions.append("button").text("Export SVG").on("click", () => exportSvg(task));
+    panel.append("div").attr("class","scroller").append("div").attr("class","svgWrap");
+    return panel;
+  }
+
+  function updateVisibilityAll(){
+    d3.selectAll("rect.rect").classed("hidden", d => !activeMaps.has(d.mapName));
+  }
+
+  function computeTypeTransitions(arr){
+    const out = [];
+    let prev = null;
+    for (const d of arr){
+      if (prev === null){ prev = d.type; continue; }
+      if (d.type !== prev){
+        out.push({t_ms: d.start_ms, newType: d.type});
+        prev = d.type;
+      }
+    }
+    return out;
+  }
+
+  function renderTask(task){
+    const panelSel = d3.select(`#${panelId(task)}`);
+    const wrap = panelSel.select(".svgWrap");
+    wrap.selectAll("*").remove();
+
+    const participants = getParticipantsForTask(task);
+    const rowH = 16;
+    const rowGap = 6;
+    const partGap = 10;
+    const bandH = rowH*2 + rowGap + partGap;
+
+    const margin = {top: 28, right: 20, bottom: 20, left: 62};
+    const maxMs = d3.max(participants, p => totalByTaskParticipant.get(`${task}__${p}`) ?? 0) ?? meta.task_max_ms[task] ?? 0;
+    const maxS = maxMs / 1000;
+
+    const innerW = Math.max(760, Math.round(maxS * state.pxPerSecond));
+    const width = innerW + margin.left + margin.right;
+    const height = participants.length * bandH + margin.top + margin.bottom;
+
+    const x = d3.scaleLinear().domain([0, maxS]).range([0, innerW]);
+    const xAxis = d3.axisTop(x).ticks(Math.min(10, Math.max(4, innerW/120))).tickFormat(d => `${d}s`);
+
+    const svg = wrap.append("svg").attr("width", width).attr("height", height);
+    const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+    g.append("g").attr("class","axis").call(xAxis);
+
+    g.append("g")
+      .attr("class","gridlines")
+      .call(d3.axisTop(x).ticks(Math.min(12, Math.max(4, innerW/90))).tickSize(-participants.length*bandH).tickFormat(""))
+      .call(g => g.selectAll("line").attr("stroke","#e5e7eb"))
+      .call(g => g.selectAll("path").remove());
+
+    g.selectAll(".participantLabel")
+      .data(participants)
+      .join("text")
+        .attr("class","participantLabel")
+        .attr("x", -10)
+        .attr("y", (d,i) => i*bandH + rowH/2)
+        .attr("text-anchor","end")
+        .text(d => d);
+
+    for (let i=0; i<participants.length; i++){
+      const p = participants[i];
+      const arr = (byTask.get(task).get(p) ?? []).filter(d => d.duration_ms > 0);
+
+      const y0 = i*bandH;
+      const leftY = y0;
+      const rightY = y0 + rowH + rowGap;
+
+      const pg = g.append("g").attr("data-participant", p);
+
+      pg.selectAll(`rect.left`)
+        .data(arr.map(d => ({...d, side:"Left", mapName:d.left})))
+        .join("rect")
+          .attr("class","rect left")
+          .attr("x", d => x(d.start_ms/1000))
+          .attr("y", leftY)
+          .attr("width", d => Math.max(1, x(d.end_ms/1000) - x(d.start_ms/1000)))
+          .attr("height", rowH)
+          .attr("fill", d => mapToCategoryColour(d.left))
+          .on("mouseenter", (evt,d) => showTip(evt,d))
+          .on("mousemove", (evt) => moveTip(evt))
+          .on("mouseleave", () => hideTip());
+
+      const rightData = arr.filter(d => d.right !== null).map(d => ({...d, side:"Right", mapName:d.right}));
+      pg.selectAll(`rect.right`)
+        .data(rightData)
+        .join("rect")
+          .attr("class","rect right")
+          .attr("x", d => x(d.start_ms/1000))
+          .attr("y", rightY)
+          .attr("width", d => Math.max(1, x(d.end_ms/1000) - x(d.start_ms/1000)))
+          .attr("height", rowH)
+          .attr("fill", d => mapToCategoryColour(d.right))
+          .on("mouseenter", (evt,d) => showTip(evt,d))
+          .on("mousemove", (evt) => moveTip(evt))
+          .on("mouseleave", () => hideTip());
+
+      if (state.showTypeTicks){
+        const trans = computeTypeTransitions(arr);
+        const tickY1 = leftY - 1;
+        const tickY2 = rightY + rowH + 1;
+
+        pg.selectAll("line.typeTick")
+          .data(trans)
+          .join("line")
+            .attr("class","typeTick")
+            .attr("x1", d => x(d.t_ms/1000))
+            .attr("x2", d => x(d.t_ms/1000))
+            .attr("y1", tickY1)
+            .attr("y2", tickY2);
+
+        const labelMinPx = 60;
+        const labelData = trans.filter((d, idx) => {
+          const prev = trans[idx-1];
+          if (!prev) return true;
+          return Math.abs(x(d.t_ms/1000) - x(prev.t_ms/1000)) >= labelMinPx;
+        });
+
+        pg.selectAll("text.typeTickLabel")
+          .data(labelData)
+          .join("text")
+            .attr("class","typeTickLabel")
+            .attr("x", d => x(d.t_ms/1000))
+            .attr("y", tickY2 + 2)
+            .text(d => d.newType);
+      }
+
+      pg.append("line")
+        .attr("x1", 0).attr("x2", innerW)
+        .attr("y1", y0 + rowH*2 + rowGap + partGap/2)
+        .attr("y2", y0 + rowH*2 + rowGap + partGap/2)
+        .attr("stroke", "#eef2f7")
+        .attr("stroke-width", 1);
+    }
+
+    updateVisibilityAll();
+  }
+
+  function renderAll(){
+    grid.selectAll("*").remove();
+
+    let viewTasks = tasks;
+    if (state.taskView !== "ALL"){
+      viewTasks = tasks.filter(t => t === state.taskView);
+    }
+    viewTasks.forEach(createPanel);
+    viewTasks.forEach(renderTask);
+  }
+
+  renderAll();
+  window.addEventListener("scroll", hideTip, {passive:true});
+})();
+</script>
+</body>
+</html>
